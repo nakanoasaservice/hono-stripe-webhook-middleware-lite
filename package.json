@@ -49,7 +49,7 @@
 	"devDependencies": {
 		"@cloudflare/vitest-plugin": "^1.8.4",
 		"@types/node": "^24.12.0",
-		"jsr": "0.14.3",
+		"jsr": "0.16.1",
 		"stripe": "^20.4.1",
 		"typescript": "^5.9.3",
 		"vite-plus": "catalog:",
