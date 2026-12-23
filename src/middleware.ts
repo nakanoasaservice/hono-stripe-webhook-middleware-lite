@@ -11,7 +11,7 @@ class StripeWebhookMiddlewareInitializationError extends Error {}
  * Web Crypto API.
  *
  * The middleware validates the `stripe-signature` header on every incoming
- * request and throws an `HTTPException` (401) when the signature is missing or
+ * request and throws an `HTTPException` (400) when the signature is missing or
  * invalid. The crypto key is derived once at initialization time and reused
  * across requests.
  *
@@ -25,7 +25,7 @@ class StripeWebhookMiddlewareInitializationError extends Error {}
  * ```ts
  * import { Hono } from "hono";
  * import { env } from "cloudflare:workers";
- * import Stripe from "stripe";
+ * import type Stripe from "stripe"; // types only — not bundled
  * import { stripeWebhookMiddleware } from "@nakanoaas/hono-stripe-webhook-middleware-lite";
  *
  * const app = new Hono();

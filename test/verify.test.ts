@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import { describe, expect, it } from "vite-plus/test";
 
 import { importKeyFromWebhookSecret } from "../src/key.ts";
-import { verifyHeader } from "../src/verify.ts";
+import { SignatureVerificationError, verifyHeader } from "../src/verify.ts";
 
 const EVENT_PAYLOAD = {
 	id: "evt_test_webhook",
@@ -125,10 +125,52 @@ describe("validateSignature", async () => {
 		await expect(verifyHeader(EVENT_PAYLOAD_BYTES, header, SECRET_KEY, 10)).resolves.not.toThrow();
 	});
 
+	it("should raise a SignatureVerificationError when the signature is not exactly 64 lowercase hex digits", async () => {
+		// The Stripe SDK compares signatures as strings, so only the exact lowercase hex digest
+		// matches. Decoding the header leniently would accept other spellings of the same bytes.
+		const header = await Stripe.webhooks.generateTestHeaderStringAsync({
+			timestamp: Math.floor(Date.now() / 1000),
+			payload: EVENT_PAYLOAD_STRING,
+			secret: SECRET,
+		});
+		const respell = (f: (hex: string) => string) =>
+			header.replace(/v1=([0-9a-f]+)/, (_, hex: string) => `v1=${f(hex)}`);
+
+		for (const malformed of [
+			respell((hex) => hex.toUpperCase()),
+			respell((hex) => `${hex}00`),
+			respell((hex) => hex.slice(0, -1)),
+			respell((hex) => ` ${hex}`),
+		]) {
+			const error: unknown = await verifyHeader(
+				EVENT_PAYLOAD_BYTES,
+				malformed,
+				SECRET_KEY,
+				10,
+			).catch((e: unknown) => e);
+
+			expect(error).toBeInstanceOf(SignatureVerificationError);
+			expect((error as Error).message).toMatch(
+				/No signatures found matching the expected signature for payload/,
+			);
+		}
+	});
+
+	it("should raise a SignatureVerificationError when a signature has no value", async () => {
+		const header = `t=${Math.floor(Date.now() / 1000)},v1`;
+
+		await expect(verifyHeader(EVENT_PAYLOAD_BYTES, header, SECRET_KEY, 10)).rejects.toThrow(
+			SignatureVerificationError,
+		);
+	});
+
 	it("should raise a SignatureVerificationError when the header contains a valid signature and the timestamp is off but no tolerance is provided", async () => {
-		// NOTE: In the original implementation, this test would pass without error.
-		// However, to ensure the principle of least surprise, we now require that an error be thrown in this case.
-		// See: https://github.com/stripe/stripe-node/blob/47cdb5eb972d00bd682aa9078e0cfdc1049f7226/test/Webhook.spec.ts#L368
+		// NOTE: When this was ported (stripe-node v20.3.1), the original `verifyHeader` skipped the
+		// timestamp check if no tolerance was passed, so this case resolved without error:
+		// https://github.com/stripe/stripe-node/blob/47cdb5eb972d00bd682aa9078e0cfdc1049f7226/test/Webhook.spec.ts#L368
+		// To follow the principle of least surprise, this library has always applied the default
+		// tolerance instead. stripe-node adopted the same behavior in v23.0.0:
+		// https://github.com/stripe/stripe-node/pull/2876
 		const header = await Stripe.webhooks.generateTestHeaderStringAsync({
 			timestamp: 12345,
 			payload: EVENT_PAYLOAD_STRING,
@@ -138,6 +180,16 @@ describe("validateSignature", async () => {
 		await expect(verifyHeader(EVENT_PAYLOAD_BYTES, header, SECRET_KEY)).rejects.toThrow(
 			/Timestamp outside the tolerance zone/,
 		);
+	});
+
+	it("should resolve when the header contains a valid signature and the timestamp is off but tolerance is explicitly set to 0", async () => {
+		const header = await Stripe.webhooks.generateTestHeaderStringAsync({
+			timestamp: 12345,
+			payload: EVENT_PAYLOAD_STRING,
+			secret: SECRET,
+		});
+
+		await expect(verifyHeader(EVENT_PAYLOAD_BYTES, header, SECRET_KEY, 0)).resolves.toBeUndefined();
 	});
 
 	it("should accept Buffer instances for the payload", async () => {

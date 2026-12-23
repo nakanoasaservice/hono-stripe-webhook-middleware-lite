@@ -143,7 +143,7 @@ const key = await importKeyFromWebhookSecret(process.env.STRIPE_WEBHOOK_SECRET!)
 export async function handleWebhook(req: Request): Promise<Response> {
 	const signature = req.headers.get("stripe-signature");
 	if (!signature) {
-		return new Response("Missing signature", { status: 401 });
+		return new Response("Missing signature", { status: 400 });
 	}
 
 	const body = await req.text();
@@ -151,7 +151,7 @@ export async function handleWebhook(req: Request): Promise<Response> {
 	try {
 		await verifyHeader(body, signature, key);
 	} catch {
-		return new Response("Invalid signature", { status: 401 });
+		return new Response("Invalid signature", { status: 400 });
 	}
 
 	const event: Stripe.Event = JSON.parse(body);
@@ -178,11 +178,29 @@ app.onError((error, c) => {
 
 Common causes include `SignatureVerificationError` with messages like `"Timestamp outside the tolerance zone"` or `"No signatures found matching the expected signature for payload"`.
 
+When Stripe includes debug metadata in the `stripe-signature` header, the message is more specific, just like in the Stripe SDK: it tells you whether the request was signed with a different signing secret or whether the request body was altered before verification.
+
+A signing secret mismatch message contains the length and the last four characters of your signing secret. Log the `cause`, but don't send it back to the client.
+
+## Compatibility with the Stripe SDK
+
+The verification logic follows `Stripe.webhooks.signature.verifyHeaderAsync` from [stripe-node](https://github.com/stripe/stripe-node) v23.4.0 and is tested with a port of its test suite:
+
+- Timestamps older than `tolerance` (300 seconds by default) are rejected, and a `tolerance` of `0` skips the timestamp check.
+- Only `v1` signatures that are exactly 64 lowercase hex digits are considered.
+- Blank signing secrets are rejected.
+- Signature mismatches are diagnosed from the debug metadata in the header.
+
+What this library deliberately leaves out:
+
+- **Event construction** — the middleware only verifies the signature. Parse the body yourself with `c.req.json<Stripe.Event>()`. This also means both snapshot events and thin event notifications pass through as long as the signature is valid.
+- **Custom crypto providers** — the Web Crypto API is always used.
+
 ## API
 
 ### `stripeWebhookMiddleware(webhookSecret)`
 
-Creates a Hono middleware that verifies the `stripe-signature` header on every request. Returns `401` if the signature is missing or invalid.
+Creates a Hono middleware that verifies the `stripe-signature` header on every request. Throws an `HTTPException` with status `400` if the signature is missing or invalid.
 
 - `webhookSecret` — Your Stripe webhook signing secret (`whsec_...`).
 
@@ -193,7 +211,7 @@ Lower-level function for manual signature verification.
 - `payload` — The raw request body (`string` or `BufferSource`).
 - `signatureHeader` — The `stripe-signature` header value.
 - `key` — A `CryptoKey` from `importKeyFromWebhookSecret()`.
-- `tolerance` — Max allowed timestamp age in seconds (default: `300`).
+- `tolerance` — Max allowed timestamp age in seconds (default: `300`). Pass `0` to skip the timestamp check (for tests or offline processing only).
 - `receivedAt` — Time the request was received in ms (default: `Date.now()`).
 
 ### `importKeyFromWebhookSecret(webhookSecret)`
