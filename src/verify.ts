@@ -1,3 +1,4 @@
+import { describeSignatureMismatch } from "./diagnostics";
 import { encoder } from "./encoder";
 
 /**
@@ -7,6 +8,11 @@ import { encoder } from "./encoder";
  * - The signature header is missing or malformed
  * - The timestamp is outside the tolerance window (replay attack protection)
  * - No signature matches the expected HMAC digest
+ *
+ * In the last case the message names the likely cause (a different signing
+ * secret or an altered request body) when Stripe includes debug metadata in
+ * the header. Such a message contains the last four characters of your
+ * signing secret, so log it rather than sending it back to the client.
  */
 export class SignatureVerificationError extends Error {}
 
@@ -39,9 +45,8 @@ export async function verifyHeader(
 		throw new SignatureVerificationError("Timestamp outside the tolerance zone");
 	}
 
-	const messageBytes = encoder.encode(
-		`${parsedHeader.timestamp}.${typeof payload === "string" ? payload : decodePayload(payload)}`,
-	);
+	const decodedPayload = typeof payload === "string" ? payload : decodePayload(payload);
+	const messageBytes = encoder.encode(`${parsedHeader.timestamp}.${decodedPayload}`);
 
 	for (const sig of parsedHeader.signatures) {
 		// Stripe sends an HMAC-SHA256 digest as 64 lowercase hex digits. Anything
@@ -52,8 +57,11 @@ export async function verifyHeader(
 		if (isValid) return;
 	}
 
+	// When Stripe includes debug metadata in the header, say whether the secret
+	// or the body is the likely culprit instead of the generic message.
 	throw new SignatureVerificationError(
-		"No signatures found matching the expected signature for payload",
+		(await describeSignatureMismatch(signatureHeader, decodedPayload, key)) ??
+			"No signatures found matching the expected signature for payload",
 	);
 }
 

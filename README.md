@@ -178,6 +178,24 @@ app.onError((error, c) => {
 
 Common causes include `SignatureVerificationError` with messages like `"Timestamp outside the tolerance zone"` or `"No signatures found matching the expected signature for payload"`.
 
+When Stripe includes debug metadata in the `stripe-signature` header, the message is more specific, just like in the Stripe SDK: it tells you whether the request was signed with a different signing secret or whether the request body was altered before verification.
+
+A signing secret mismatch message contains the length and the last four characters of your signing secret. Log the `cause`, but don't send it back to the client.
+
+## Compatibility with the Stripe SDK
+
+The verification logic follows `Stripe.webhooks.signature.verifyHeaderAsync` from [stripe-node](https://github.com/stripe/stripe-node) v23.4.0 and is tested with a port of its test suite:
+
+- Timestamps older than `tolerance` (300 seconds by default) are rejected, and a `tolerance` of `0` skips the timestamp check.
+- Only `v1` signatures that are exactly 64 lowercase hex digits are considered.
+- Blank signing secrets are rejected.
+- Signature mismatches are diagnosed from the debug metadata in the header.
+
+What this library deliberately leaves out:
+
+- **Event construction** — the middleware only verifies the signature. Parse the body yourself with `c.req.json<Stripe.Event>()`. This also means both snapshot events and thin event notifications pass through as long as the signature is valid.
+- **Custom crypto providers** — the Web Crypto API is always used.
+
 ## API
 
 ### `stripeWebhookMiddleware(webhookSecret)`
