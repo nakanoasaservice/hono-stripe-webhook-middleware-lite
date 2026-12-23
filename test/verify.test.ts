@@ -126,9 +126,12 @@ describe("validateSignature", async () => {
 	});
 
 	it("should raise a SignatureVerificationError when the header contains a valid signature and the timestamp is off but no tolerance is provided", async () => {
-		// NOTE: In the original implementation, this test would pass without error.
-		// However, to ensure the principle of least surprise, we now require that an error be thrown in this case.
-		// See: https://github.com/stripe/stripe-node/blob/47cdb5eb972d00bd682aa9078e0cfdc1049f7226/test/Webhook.spec.ts#L368
+		// NOTE: When this was ported (stripe-node v20.3.1), the original `verifyHeader` skipped the
+		// timestamp check if no tolerance was passed, so this case resolved without error:
+		// https://github.com/stripe/stripe-node/blob/47cdb5eb972d00bd682aa9078e0cfdc1049f7226/test/Webhook.spec.ts#L368
+		// To follow the principle of least surprise, this library has always applied the default
+		// tolerance instead. stripe-node adopted the same behavior in v23.0.0:
+		// https://github.com/stripe/stripe-node/pull/2876
 		const header = await Stripe.webhooks.generateTestHeaderStringAsync({
 			timestamp: 12345,
 			payload: EVENT_PAYLOAD_STRING,

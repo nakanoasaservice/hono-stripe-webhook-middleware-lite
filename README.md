@@ -143,7 +143,7 @@ const key = await importKeyFromWebhookSecret(process.env.STRIPE_WEBHOOK_SECRET!)
 export async function handleWebhook(req: Request): Promise<Response> {
 	const signature = req.headers.get("stripe-signature");
 	if (!signature) {
-		return new Response("Missing signature", { status: 401 });
+		return new Response("Missing signature", { status: 400 });
 	}
 
 	const body = await req.text();
@@ -151,7 +151,7 @@ export async function handleWebhook(req: Request): Promise<Response> {
 	try {
 		await verifyHeader(body, signature, key);
 	} catch {
-		return new Response("Invalid signature", { status: 401 });
+		return new Response("Invalid signature", { status: 400 });
 	}
 
 	const event: Stripe.Event = JSON.parse(body);
@@ -182,7 +182,7 @@ Common causes include `SignatureVerificationError` with messages like `"Timestam
 
 ### `stripeWebhookMiddleware(webhookSecret)`
 
-Creates a Hono middleware that verifies the `stripe-signature` header on every request. Returns `401` if the signature is missing or invalid.
+Creates a Hono middleware that verifies the `stripe-signature` header on every request. Throws an `HTTPException` with status `400` if the signature is missing or invalid.
 
 - `webhookSecret` — Your Stripe webhook signing secret (`whsec_...`).
 
