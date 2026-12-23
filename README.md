@@ -193,7 +193,7 @@ Lower-level function for manual signature verification.
 - `payload` — The raw request body (`string` or `BufferSource`).
 - `signatureHeader` — The `stripe-signature` header value.
 - `key` — A `CryptoKey` from `importKeyFromWebhookSecret()`.
-- `tolerance` — Max allowed timestamp age in seconds (default: `300`).
+- `tolerance` — Max allowed timestamp age in seconds (default: `300`). Pass `0` to skip the timestamp check (for tests or offline processing only).
 - `receivedAt` — Time the request was received in ms (default: `Date.now()`).
 
 ### `importKeyFromWebhookSecret(webhookSecret)`

@@ -19,7 +19,8 @@ export class SignatureVerificationError extends Error {}
  * @param key - A {@link CryptoKey} derived from the webhook secret
  *   (see {@link importKeyFromWebhookSecret})
  * @param tolerance - Maximum allowed age of the timestamp in seconds
- *   (defaults to `300`, i.e. 5 minutes)
+ *   (defaults to `300`, i.e. 5 minutes). Pass `0` to skip the timestamp
+ *   check, which is only appropriate for tests or offline processing
  * @param receivedAt - The time the request was received in milliseconds since
  *   epoch (defaults to `Date.now()`)
  * @throws {@link SignatureVerificationError} If verification fails
@@ -34,7 +35,7 @@ export async function verifyHeader(
 	const parsedHeader = parseHeader(signatureHeader, "v1");
 
 	const timestampAge = Math.floor(receivedAt / 1000) - parsedHeader.timestamp;
-	if (timestampAge > tolerance) {
+	if (tolerance > 0 && timestampAge > tolerance) {
 		throw new SignatureVerificationError("Timestamp outside the tolerance zone");
 	}
 

@@ -143,6 +143,16 @@ describe("validateSignature", async () => {
 		);
 	});
 
+	it("should resolve when the header contains a valid signature and the timestamp is off but tolerance is explicitly set to 0", async () => {
+		const header = await Stripe.webhooks.generateTestHeaderStringAsync({
+			timestamp: 12345,
+			payload: EVENT_PAYLOAD_STRING,
+			secret: SECRET,
+		});
+
+		await expect(verifyHeader(EVENT_PAYLOAD_BYTES, header, SECRET_KEY, 0)).resolves.toBeUndefined();
+	});
+
 	it("should accept Buffer instances for the payload", async () => {
 		const header = await Stripe.webhooks.generateTestHeaderStringAsync({
 			timestamp: Math.floor(Date.now() / 1000),
