@@ -11,9 +11,18 @@ export class WebhookSecretImportError extends Error {}
  *
  * @param webhookSecret - The Stripe webhook signing secret (e.g. `"whsec_..."`)
  * @returns A {@link CryptoKey} configured for HMAC-SHA256 verification
- * @throws {@link WebhookSecretImportError} If the key import fails
+ * @throws {@link WebhookSecretImportError} If the secret is blank or the key
+ *   import fails
  */
 export async function importKeyFromWebhookSecret(webhookSecret: string): Promise<CryptoKey> {
+	// Same rule as the Stripe SDK: reject a secret that is empty, nullish or made
+	// up only of ASCII whitespace instead of using it as an HMAC key.
+	if (!webhookSecret || /^[ \t\r\n\f\v]*$/.test(webhookSecret)) {
+		throw new WebhookSecretImportError(
+			"No webhook secret value was provided. It should start with `whsec_`",
+		);
+	}
+
 	try {
 		const keyBytes = encoder.encode(webhookSecret);
 
