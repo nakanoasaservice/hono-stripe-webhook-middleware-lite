@@ -44,14 +44,29 @@ export async function verifyHeader(
 	);
 
 	for (const sig of parsedHeader.signatures) {
-		const sigBytes = new Uint8Array(sig.match(/.{1,2}/g)?.map((byte) => parseInt(byte, 16)) ?? []);
-		const isValid = await crypto.subtle.verify("HMAC", key, sigBytes, messageBytes);
+		// Stripe sends an HMAC-SHA256 digest as 64 lowercase hex digits. Anything
+		// else can never match, so skip it instead of decoding it leniently.
+		if (!SIGNATURE_PATTERN.test(sig)) continue;
+
+		const isValid = await crypto.subtle.verify("HMAC", key, hexToBytes(sig), messageBytes);
 		if (isValid) return;
 	}
 
 	throw new SignatureVerificationError(
 		"No signatures found matching the expected signature for payload",
 	);
+}
+
+const SIGNATURE_PATTERN = /^[0-9a-f]{64}$/;
+
+// The return type is inferred on purpose: `Uint8Array<ArrayBuffer>` cannot be
+// written for TypeScript < 5.7, and this source is published to JSR as-is.
+function hexToBytes(hex: string) {
+	const bytes = new Uint8Array(hex.length / 2);
+	for (let i = 0; i < bytes.length; i++) {
+		bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+	}
+	return bytes;
 }
 
 type WebhookParsedHeader = {

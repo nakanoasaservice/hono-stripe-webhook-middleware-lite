@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import { describe, expect, it } from "vite-plus/test";
 
 import { importKeyFromWebhookSecret } from "../src/key.ts";
-import { verifyHeader } from "../src/verify.ts";
+import { SignatureVerificationError, verifyHeader } from "../src/verify.ts";
 
 const EVENT_PAYLOAD = {
 	id: "evt_test_webhook",
@@ -123,6 +123,45 @@ describe("validateSignature", async () => {
 		header += ",v1=potato";
 
 		await expect(verifyHeader(EVENT_PAYLOAD_BYTES, header, SECRET_KEY, 10)).resolves.not.toThrow();
+	});
+
+	it("should raise a SignatureVerificationError when the signature is not exactly 64 lowercase hex digits", async () => {
+		// The Stripe SDK compares signatures as strings, so only the exact lowercase hex digest
+		// matches. Decoding the header leniently would accept other spellings of the same bytes.
+		const header = await Stripe.webhooks.generateTestHeaderStringAsync({
+			timestamp: Math.floor(Date.now() / 1000),
+			payload: EVENT_PAYLOAD_STRING,
+			secret: SECRET,
+		});
+		const respell = (f: (hex: string) => string) =>
+			header.replace(/v1=([0-9a-f]+)/, (_, hex: string) => `v1=${f(hex)}`);
+
+		for (const malformed of [
+			respell((hex) => hex.toUpperCase()),
+			respell((hex) => `${hex}00`),
+			respell((hex) => hex.slice(0, -1)),
+			respell((hex) => ` ${hex}`),
+		]) {
+			const error: unknown = await verifyHeader(
+				EVENT_PAYLOAD_BYTES,
+				malformed,
+				SECRET_KEY,
+				10,
+			).catch((e: unknown) => e);
+
+			expect(error).toBeInstanceOf(SignatureVerificationError);
+			expect((error as Error).message).toMatch(
+				/No signatures found matching the expected signature for payload/,
+			);
+		}
+	});
+
+	it("should raise a SignatureVerificationError when a signature has no value", async () => {
+		const header = `t=${Math.floor(Date.now() / 1000)},v1`;
+
+		await expect(verifyHeader(EVENT_PAYLOAD_BYTES, header, SECRET_KEY, 10)).rejects.toThrow(
+			SignatureVerificationError,
+		);
 	});
 
 	it("should raise a SignatureVerificationError when the header contains a valid signature and the timestamp is off but no tolerance is provided", async () => {
