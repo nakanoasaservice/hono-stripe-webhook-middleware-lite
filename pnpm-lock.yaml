@@ -199,8 +199,8 @@ importers:
         specifier: 0.16.1
         version: 0.16.1
       stripe:
-        specifier: ^20.4.1
-        version: 20.4.1(@types/node@24.19.5)
+        specifier: ^23.4.0
+        version: 23.4.0(@types/node@24.19.5)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -1729,11 +1729,11 @@ packages:
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
 
-  stripe@20.4.1:
-    resolution: {integrity: sha512-axCguHItc8Sxt0HC6aSkdVRPffjYPV7EQqZRb2GkIa8FzWDycE7nHJM19C6xAIynH1Qp1/BHiopSi96jGBxT0w==}
-    engines: {node: '>=16'}
+  stripe@23.4.0:
+    resolution: {integrity: sha512-9TCSxe0M1pQheiq1CwF0at7AOLZn3FWQma5KOk3k239jNZRMbknTsMeNPQO2xCxXEzDAoYn9LNznScfroZq91A==}
+    engines: {node: '>=20'}
     peerDependencies:
-      '@types/node': '>=16'
+      '@types/node': '>=20'
     peerDependenciesMeta:
       '@types/node':
         optional: true
@@ -3075,7 +3075,7 @@ snapshots:
 
   std-env@4.3.0: {}
 
-  stripe@20.4.1(@types/node@24.19.5):
+  stripe@23.4.0(@types/node@24.19.5):
     optionalDependencies:
       '@types/node': 24.19.5
 
